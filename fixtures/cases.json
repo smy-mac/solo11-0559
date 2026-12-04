@@ -1,0 +1,1191 @@
+{
+  "overlap": {
+    "seed": {
+      "scene_id": "demo-overlap",
+      "event_id": "seed-demo-overlap",
+      "expected_revision": 0,
+      "rules_version": 1,
+      "mode": "sim",
+      "state": {
+        "x": 9,
+        "v": 2,
+        "W": 8,
+        "Q": 0,
+        "I": {
+          "A": 0,
+          "B": 0
+        },
+        "H": {
+          "A": 0,
+          "B": 0
+        },
+        "hot": {
+          "A": false,
+          "B": false
+        },
+        "b": {
+          "A": 0,
+          "B": 0
+        },
+        "r": {
+          "A": 0,
+          "B": 0
+        },
+        "profile": {}
+      }
+    },
+    "steps": [
+      {
+        "scene_id": "demo-overlap",
+        "event_id": "event-1",
+        "tick": 1,
+        "expected_revision": 0,
+        "payload": {
+          "action": "RUN",
+          "a": 0,
+          "U": {
+            "A": 0,
+            "B": 0
+          },
+          "D": 8,
+          "P": 24,
+          "available": {
+            "A": true,
+            "B": true
+          }
+        }
+      },
+      {
+        "scene_id": "demo-overlap",
+        "event_id": "event-2",
+        "tick": 2,
+        "expected_revision": 1,
+        "payload": {
+          "action": "RUN",
+          "a": 0,
+          "U": {
+            "A": 0,
+            "B": 0
+          },
+          "D": 8,
+          "P": 24,
+          "available": {
+            "A": true,
+            "B": true
+          }
+        }
+      }
+    ]
+  },
+  "dropout": {
+    "seed": {
+      "scene_id": "demo-dropout",
+      "event_id": "seed-demo-dropout",
+      "expected_revision": 0,
+      "rules_version": 1,
+      "mode": "sim",
+      "state": {
+        "x": 9,
+        "v": 2,
+        "W": 8,
+        "Q": 0,
+        "I": {
+          "A": 0,
+          "B": 0
+        },
+        "H": {
+          "A": 0,
+          "B": 0
+        },
+        "hot": {
+          "A": false,
+          "B": false
+        },
+        "b": {
+          "A": 0,
+          "B": 0
+        },
+        "r": {
+          "A": 0,
+          "B": 0
+        },
+        "profile": {}
+      }
+    },
+    "steps": [
+      {
+        "scene_id": "demo-dropout",
+        "event_id": "event-1",
+        "tick": 1,
+        "expected_revision": 0,
+        "payload": {
+          "action": "RUN",
+          "a": 0,
+          "U": {
+            "A": 0,
+            "B": 0
+          },
+          "D": 8,
+          "P": 24,
+          "available": {
+            "A": true,
+            "B": false
+          }
+        }
+      },
+      {
+        "scene_id": "demo-dropout",
+        "event_id": "event-2",
+        "tick": 2,
+        "expected_revision": 1,
+        "payload": {
+          "action": "RUN",
+          "a": 0,
+          "U": {
+            "A": 0,
+            "B": 0
+          },
+          "D": 8,
+          "P": 24,
+          "available": {
+            "A": true,
+            "B": false
+          }
+        }
+      }
+    ]
+  },
+  "budget": {
+    "seed": {
+      "scene_id": "demo-budget",
+      "event_id": "seed-demo-budget",
+      "expected_revision": 0,
+      "rules_version": 1,
+      "mode": "sim",
+      "state": {
+        "x": 9,
+        "v": 2,
+        "W": 8,
+        "Q": 0,
+        "I": {
+          "A": 0,
+          "B": 0
+        },
+        "H": {
+          "A": 0,
+          "B": 0
+        },
+        "hot": {
+          "A": false,
+          "B": false
+        },
+        "b": {
+          "A": 0,
+          "B": 0
+        },
+        "r": {
+          "A": 0,
+          "B": 0
+        },
+        "profile": {}
+      }
+    },
+    "steps": [
+      {
+        "scene_id": "demo-budget",
+        "event_id": "event-1",
+        "tick": 1,
+        "expected_revision": 0,
+        "payload": {
+          "action": "RUN",
+          "a": 0,
+          "U": {
+            "A": 0,
+            "B": 0
+          },
+          "D": 8,
+          "P": 12,
+          "available": {
+            "A": true,
+            "B": true
+          }
+        }
+      }
+    ]
+  },
+  "cold": {
+    "seed": {
+      "scene_id": "demo-cold",
+      "event_id": "seed-demo-cold",
+      "expected_revision": 0,
+      "rules_version": 1,
+      "mode": "sim",
+      "state": {
+        "x": 0,
+        "v": 0,
+        "W": 8,
+        "Q": 0,
+        "I": {
+          "A": 6,
+          "B": 0
+        },
+        "H": {
+          "A": 0,
+          "B": 0
+        },
+        "hot": {
+          "A": false,
+          "B": false
+        },
+        "b": {
+          "A": 0,
+          "B": 0
+        },
+        "r": {
+          "A": 0,
+          "B": 0
+        },
+        "profile": {}
+      }
+    },
+    "steps": [
+      {
+        "scene_id": "demo-cold",
+        "event_id": "event-1",
+        "tick": 1,
+        "expected_revision": 0,
+        "payload": {
+          "action": "RUN",
+          "a": 0,
+          "U": {
+            "A": 8,
+            "B": 0
+          },
+          "D": 4,
+          "P": 24,
+          "available": {
+            "A": true,
+            "B": true
+          }
+        }
+      },
+      {
+        "scene_id": "demo-cold",
+        "event_id": "event-2",
+        "tick": 2,
+        "expected_revision": 1,
+        "payload": {
+          "action": "RUN",
+          "a": 0,
+          "U": {
+            "A": 0,
+            "B": 0
+          },
+          "D": 0,
+          "P": 24,
+          "available": {
+            "A": true,
+            "B": true
+          }
+        }
+      }
+    ]
+  },
+  "hot": {
+    "seed": {
+      "scene_id": "demo-hot",
+      "event_id": "seed-demo-hot",
+      "expected_revision": 0,
+      "rules_version": 1,
+      "mode": "sim",
+      "state": {
+        "x": 0,
+        "v": 0,
+        "W": 8,
+        "Q": 0,
+        "I": {
+          "A": 6,
+          "B": 0
+        },
+        "H": {
+          "A": 4,
+          "B": 0
+        },
+        "hot": {
+          "A": false,
+          "B": false
+        },
+        "b": {
+          "A": 0,
+          "B": 0
+        },
+        "r": {
+          "A": 0,
+          "B": 0
+        },
+        "profile": {}
+      }
+    },
+    "steps": [
+      {
+        "scene_id": "demo-hot",
+        "event_id": "event-1",
+        "tick": 1,
+        "expected_revision": 0,
+        "payload": {
+          "action": "RUN",
+          "a": 0,
+          "U": {
+            "A": 8,
+            "B": 0
+          },
+          "D": 4,
+          "P": 24,
+          "available": {
+            "A": true,
+            "B": true
+          }
+        }
+      },
+      {
+        "scene_id": "demo-hot",
+        "event_id": "event-2",
+        "tick": 2,
+        "expected_revision": 1,
+        "payload": {
+          "action": "RUN",
+          "a": 0,
+          "U": {
+            "A": 8,
+            "B": 0
+          },
+          "D": 0,
+          "P": 24,
+          "available": {
+            "A": true,
+            "B": true
+          }
+        }
+      },
+      {
+        "scene_id": "demo-hot",
+        "event_id": "event-3",
+        "tick": 3,
+        "expected_revision": 2,
+        "payload": {
+          "action": "RUN",
+          "a": 0,
+          "U": {
+            "A": 8,
+            "B": 0
+          },
+          "D": 0,
+          "P": 24,
+          "available": {
+            "A": true,
+            "B": true
+          }
+        }
+      },
+      {
+        "scene_id": "demo-hot",
+        "event_id": "event-4",
+        "tick": 4,
+        "expected_revision": 3,
+        "payload": {
+          "action": "RUN",
+          "a": 0,
+          "U": {
+            "A": 0,
+            "B": 0
+          },
+          "D": 0,
+          "P": 24,
+          "available": {
+            "A": true,
+            "B": true
+          }
+        }
+      },
+      {
+        "scene_id": "demo-hot",
+        "event_id": "event-5",
+        "tick": 5,
+        "expected_revision": 4,
+        "payload": {
+          "action": "RUN",
+          "a": 0,
+          "U": {
+            "A": 0,
+            "B": 0
+          },
+          "D": 0,
+          "P": 24,
+          "available": {
+            "A": true,
+            "B": true
+          }
+        }
+      }
+    ]
+  },
+  "smooth": {
+    "seed": {
+      "scene_id": "demo-smooth",
+      "event_id": "seed-demo-smooth",
+      "expected_revision": 0,
+      "rules_version": 1,
+      "mode": "sim",
+      "state": {
+        "x": 0,
+        "v": 0,
+        "W": 8,
+        "Q": 0,
+        "I": {
+          "A": 0,
+          "B": 0
+        },
+        "H": {
+          "A": 0,
+          "B": 0
+        },
+        "hot": {
+          "A": false,
+          "B": false
+        },
+        "b": {
+          "A": 0,
+          "B": 0
+        },
+        "r": {
+          "A": 0,
+          "B": 0
+        },
+        "profile": {}
+      }
+    },
+    "steps": [
+      {
+        "scene_id": "demo-smooth",
+        "event_id": "event-1",
+        "tick": 1,
+        "expected_revision": 0,
+        "payload": {
+          "action": "RUN",
+          "a": 0,
+          "U": {
+            "A": 0,
+            "B": 0
+          },
+          "D": 8,
+          "P": 24,
+          "available": {
+            "A": true,
+            "B": true
+          }
+        }
+      },
+      {
+        "scene_id": "demo-smooth",
+        "event_id": "event-2",
+        "tick": 2,
+        "expected_revision": 1,
+        "payload": {
+          "action": "RUN",
+          "a": 0,
+          "U": {
+            "A": 0,
+            "B": 0
+          },
+          "D": 8,
+          "P": 24,
+          "available": {
+            "A": true,
+            "B": true
+          }
+        }
+      }
+    ]
+  },
+  "restart": {
+    "seed": {
+      "scene_id": "demo-restart",
+      "event_id": "seed-demo-restart",
+      "expected_revision": 0,
+      "rules_version": 1,
+      "mode": "sim",
+      "state": {
+        "x": 0,
+        "v": 0,
+        "W": 8,
+        "Q": 0,
+        "I": {
+          "A": 0,
+          "B": 0
+        },
+        "H": {
+          "A": 0,
+          "B": 0
+        },
+        "hot": {
+          "A": false,
+          "B": false
+        },
+        "b": {
+          "A": 0,
+          "B": 0
+        },
+        "r": {
+          "A": 0,
+          "B": 0
+        },
+        "profile": {
+          "1": {
+            "A": 0,
+            "B": -1
+          }
+        }
+      }
+    },
+    "steps": [
+      {
+        "scene_id": "demo-restart",
+        "event_id": "event-1",
+        "tick": 1,
+        "expected_revision": 0,
+        "payload": {
+          "action": "RUN",
+          "a": 0,
+          "U": {
+            "A": 0,
+            "B": 0
+          },
+          "D": 8,
+          "P": 24,
+          "available": {
+            "A": true,
+            "B": true
+          }
+        }
+      },
+      {
+        "scene_id": "demo-restart",
+        "event_id": "event-2",
+        "tick": 2,
+        "expected_revision": 1,
+        "payload": {
+          "action": "RUN",
+          "a": 0,
+          "U": {
+            "A": 0,
+            "B": 0
+          },
+          "D": 8,
+          "P": 24,
+          "available": {
+            "A": true,
+            "B": true
+          }
+        }
+      },
+      {
+        "scene_id": "demo-restart",
+        "event_id": "event-3",
+        "tick": 3,
+        "expected_revision": 2,
+        "payload": {
+          "action": "UNLOAD",
+          "a": 0,
+          "U": {
+            "A": 0,
+            "B": 0
+          },
+          "D": 0,
+          "P": 24,
+          "available": {
+            "A": true,
+            "B": true
+          }
+        }
+      },
+      {
+        "scene_id": "demo-restart",
+        "event_id": "event-4",
+        "tick": 4,
+        "expected_revision": 3,
+        "payload": {
+          "action": "VERIFY",
+          "a": 0,
+          "U": {
+            "A": 0,
+            "B": 0
+          },
+          "D": 0,
+          "P": 24,
+          "available": {
+            "A": true,
+            "B": true
+          }
+        }
+      },
+      {
+        "scene_id": "demo-restart",
+        "event_id": "event-5",
+        "tick": 5,
+        "expected_revision": 4,
+        "payload": {
+          "action": "VERIFY",
+          "a": 0,
+          "U": {
+            "A": 0,
+            "B": 0
+          },
+          "D": 0,
+          "P": 24,
+          "available": {
+            "A": true,
+            "B": true
+          }
+        }
+      },
+      {
+        "scene_id": "demo-restart",
+        "event_id": "event-6",
+        "tick": 6,
+        "expected_revision": 5,
+        "payload": {
+          "action": "VERIFY",
+          "a": 0,
+          "U": {
+            "A": 0,
+            "B": 0
+          },
+          "D": 0,
+          "P": 24,
+          "available": {
+            "A": true,
+            "B": true
+          }
+        }
+      },
+      {
+        "scene_id": "demo-restart",
+        "event_id": "event-7",
+        "tick": 7,
+        "expected_revision": 6,
+        "payload": {
+          "action": "VERIFY",
+          "a": 0,
+          "U": {
+            "A": 0,
+            "B": 0
+          },
+          "D": 0,
+          "P": 24,
+          "available": {
+            "A": true,
+            "B": true
+          }
+        }
+      },
+      {
+        "scene_id": "demo-restart",
+        "event_id": "event-8",
+        "tick": 8,
+        "expected_revision": 7,
+        "payload": {
+          "action": "RUN",
+          "a": 0,
+          "U": {
+            "A": 0,
+            "B": 0
+          },
+          "D": 8,
+          "P": 24,
+          "available": {
+            "A": true,
+            "B": true
+          }
+        }
+      }
+    ]
+  },
+  "hold-reset": {
+    "seed": {
+      "scene_id": "demo-hold-reset",
+      "event_id": "seed-demo-hold-reset",
+      "expected_revision": 0,
+      "rules_version": 1,
+      "mode": "sim",
+      "state": {
+        "x": 0,
+        "v": 0,
+        "W": 8,
+        "Q": 0,
+        "I": {
+          "A": 0,
+          "B": 0
+        },
+        "H": {
+          "A": 0,
+          "B": 0
+        },
+        "hot": {
+          "A": false,
+          "B": false
+        },
+        "b": {
+          "A": 0,
+          "B": 0
+        },
+        "r": {
+          "A": 0,
+          "B": 0
+        },
+        "profile": {
+          "1": {
+            "A": 0,
+            "B": -1
+          }
+        }
+      }
+    },
+    "steps": [
+      {
+        "scene_id": "demo-hold-reset",
+        "event_id": "event-1",
+        "tick": 1,
+        "expected_revision": 0,
+        "payload": {
+          "action": "RUN",
+          "a": 0,
+          "U": {
+            "A": 0,
+            "B": 0
+          },
+          "D": 8,
+          "P": 24,
+          "available": {
+            "A": true,
+            "B": true
+          }
+        }
+      },
+      {
+        "scene_id": "demo-hold-reset",
+        "event_id": "event-2",
+        "tick": 2,
+        "expected_revision": 1,
+        "payload": {
+          "action": "RUN",
+          "a": 0,
+          "U": {
+            "A": 0,
+            "B": 0
+          },
+          "D": 8,
+          "P": 24,
+          "available": {
+            "A": true,
+            "B": true
+          }
+        }
+      },
+      {
+        "scene_id": "demo-hold-reset",
+        "event_id": "event-3",
+        "tick": 3,
+        "expected_revision": 2,
+        "payload": {
+          "action": "UNLOAD",
+          "a": 0,
+          "U": {
+            "A": 0,
+            "B": 0
+          },
+          "D": 0,
+          "P": 24,
+          "available": {
+            "A": true,
+            "B": true
+          }
+        }
+      },
+      {
+        "scene_id": "demo-hold-reset",
+        "event_id": "event-4",
+        "tick": 4,
+        "expected_revision": 3,
+        "payload": {
+          "action": "VERIFY",
+          "a": 0,
+          "U": {
+            "A": 0,
+            "B": 0
+          },
+          "D": 0,
+          "P": 24,
+          "available": {
+            "A": true,
+            "B": true
+          }
+        }
+      },
+      {
+        "scene_id": "demo-hold-reset",
+        "event_id": "event-5",
+        "tick": 5,
+        "expected_revision": 4,
+        "payload": {
+          "action": "VERIFY",
+          "a": 0,
+          "U": {
+            "A": 0,
+            "B": 0
+          },
+          "D": 0,
+          "P": 24,
+          "available": {
+            "A": true,
+            "B": true
+          }
+        }
+      },
+      {
+        "scene_id": "demo-hold-reset",
+        "event_id": "event-6",
+        "tick": 6,
+        "expected_revision": 5,
+        "payload": {
+          "action": "VERIFY",
+          "a": 0,
+          "U": {
+            "A": 0,
+            "B": 0
+          },
+          "D": 0,
+          "P": 24,
+          "available": {
+            "A": true,
+            "B": true
+          }
+        }
+      },
+      {
+        "scene_id": "demo-hold-reset",
+        "event_id": "event-7",
+        "tick": 7,
+        "expected_revision": 6,
+        "payload": {
+          "action": "HOLD",
+          "a": 0,
+          "U": {
+            "A": 0,
+            "B": 0
+          },
+          "D": 0,
+          "P": 24,
+          "available": {
+            "A": true,
+            "B": true
+          }
+        }
+      },
+      {
+        "scene_id": "demo-hold-reset",
+        "event_id": "event-8",
+        "tick": 8,
+        "expected_revision": 7,
+        "payload": {
+          "action": "VERIFY",
+          "a": 0,
+          "U": {
+            "A": 0,
+            "B": 0
+          },
+          "D": 0,
+          "P": 24,
+          "available": {
+            "A": true,
+            "B": true
+          }
+        }
+      }
+    ]
+  },
+  "coil-cold": {
+    "seed": {
+      "scene_id": "demo-coil-cold",
+      "event_id": "seed-demo-coil-cold",
+      "expected_revision": 0,
+      "rules_version": 1,
+      "mode": "coil",
+      "state": {
+        "I": {
+          "A": 6,
+          "B": 0
+        },
+        "H": {
+          "A": 0,
+          "B": 0
+        },
+        "hot": {
+          "A": false,
+          "B": false
+        }
+      }
+    },
+    "steps": [
+      {
+        "scene_id": "demo-coil-cold",
+        "event_id": "event-1",
+        "tick": 1,
+        "expected_revision": 0,
+        "payload": {
+          "g": {
+            "A": 4,
+            "B": 4
+          },
+          "L": {
+            "A": 4,
+            "B": 4
+          },
+          "U": {
+            "A": 8,
+            "B": 0
+          }
+        }
+      }
+    ]
+  },
+  "coil-hot": {
+    "seed": {
+      "scene_id": "demo-coil-hot",
+      "event_id": "seed-demo-coil-hot",
+      "expected_revision": 0,
+      "rules_version": 1,
+      "mode": "coil",
+      "state": {
+        "I": {
+          "A": 6,
+          "B": 0
+        },
+        "H": {
+          "A": 3,
+          "B": 0
+        },
+        "hot": {
+          "A": false,
+          "B": false
+        }
+      }
+    },
+    "steps": [
+      {
+        "scene_id": "demo-coil-hot",
+        "event_id": "event-1",
+        "tick": 1,
+        "expected_revision": 0,
+        "payload": {
+          "g": {
+            "A": 4,
+            "B": 4
+          },
+          "L": {
+            "A": 4,
+            "B": 4
+          },
+          "U": {
+            "A": 8,
+            "B": 0
+          }
+        }
+      }
+    ]
+  },
+  "drive-ok": {
+    "seed": {
+      "scene_id": "demo-drive-ok",
+      "event_id": "seed-demo-drive-ok",
+      "expected_revision": 0,
+      "rules_version": 1,
+      "mode": "drive",
+      "state": {}
+    },
+    "steps": [
+      {
+        "scene_id": "demo-drive-ok",
+        "event_id": "event-1",
+        "tick": 1,
+        "expected_revision": 0,
+        "payload": {
+          "x": 9,
+          "v": 2,
+          "D": 8,
+          "P": 24,
+          "available": {
+            "A": true,
+            "B": true
+          }
+        }
+      }
+    ]
+  },
+  "drive-dropout": {
+    "seed": {
+      "scene_id": "demo-drive-dropout",
+      "event_id": "seed-demo-drive-dropout",
+      "expected_revision": 0,
+      "rules_version": 1,
+      "mode": "drive",
+      "state": {}
+    },
+    "steps": [
+      {
+        "scene_id": "demo-drive-dropout",
+        "event_id": "event-1",
+        "tick": 1,
+        "expected_revision": 0,
+        "payload": {
+          "x": 9,
+          "v": 2,
+          "D": 8,
+          "P": 24,
+          "available": {
+            "A": true,
+            "B": false
+          }
+        }
+      }
+    ]
+  },
+  "drive-back-emf": {
+    "seed": {
+      "scene_id": "demo-drive-back-emf",
+      "event_id": "seed-demo-drive-back-emf",
+      "expected_revision": 0,
+      "rules_version": 1,
+      "mode": "drive",
+      "state": {}
+    },
+    "steps": [
+      {
+        "scene_id": "demo-drive-back-emf",
+        "event_id": "event-1",
+        "tick": 1,
+        "expected_revision": 0,
+        "payload": {
+          "x": 9,
+          "v": 2,
+          "D": 8,
+          "P": 6,
+          "available": {
+            "A": true,
+            "B": true
+          }
+        }
+      }
+    ]
+  },
+  "drive-zero": {
+    "seed": {
+      "scene_id": "demo-drive-zero",
+      "event_id": "seed-demo-drive-zero",
+      "expected_revision": 0,
+      "rules_version": 1,
+      "mode": "drive",
+      "state": {}
+    },
+    "steps": [
+      {
+        "scene_id": "demo-drive-zero",
+        "event_id": "event-1",
+        "tick": 1,
+        "expected_revision": 0,
+        "payload": {
+          "x": 9,
+          "v": 2,
+          "D": 8,
+          "P": 0,
+          "available": {
+            "A": true,
+            "B": true
+          }
+        }
+      }
+    ]
+  },
+  "beam-ok": {
+    "seed": {
+      "scene_id": "demo-beam-ok",
+      "event_id": "seed-demo-beam-ok",
+      "expected_revision": 0,
+      "rules_version": 1,
+      "mode": "beam",
+      "state": {
+        "b": {
+          "A": 0,
+          "B": 0
+        },
+        "r": {
+          "A": 0,
+          "B": 0
+        },
+        "profile": {}
+      }
+    },
+    "steps": [
+      {
+        "scene_id": "demo-beam-ok",
+        "event_id": "event-1",
+        "tick": 1,
+        "expected_revision": 0,
+        "payload": {
+          "x": 1,
+          "W": 8,
+          "Q": 8,
+          "a": 0
+        }
+      }
+    ]
+  },
+  "beam-contact": {
+    "seed": {
+      "scene_id": "demo-beam-contact",
+      "event_id": "seed-demo-beam-contact",
+      "expected_revision": 0,
+      "rules_version": 1,
+      "mode": "beam",
+      "state": {
+        "b": {
+          "A": 0,
+          "B": 0
+        },
+        "r": {
+          "A": 0,
+          "B": 0
+        },
+        "profile": {
+          "1": {
+            "A": 0,
+            "B": -1
+          }
+        }
+      }
+    },
+    "steps": [
+      {
+        "scene_id": "demo-beam-contact",
+        "event_id": "event-1",
+        "tick": 1,
+        "expected_revision": 0,
+        "payload": {
+          "x": 1,
+          "W": 8,
+          "Q": 8,
+          "a": 0
+        }
+      }
+    ]
+  }
+}
