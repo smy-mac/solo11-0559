@@ -6,7 +6,7 @@ from . import beam, coil, drive, inputs, sim
 from .inputs import ENDS, dump, exact, reject
 
 TABLES = ('coil_state', 'beam_state', 'coil_ledger', 'beam_ledger', 'segments',
-          'bus', 'protection', 'unloads')
+          'bus', 'protection', 'unloads', 'supply')
 SCHEMA = '''
 CREATE TABLE scenes (
     scene_id TEXT PRIMARY KEY, seed_key TEXT NOT NULL UNIQUE, mode TEXT NOT NULL,
@@ -104,6 +104,8 @@ class Store:
             if mode == 'sim':
                 vehicle = {key: state[key] for key in ('x', 'v', 'W', 'Q')}
                 vehicle.update(state='RUNNING', count=0, qualifying_ticks=[])
+                if state.get('shared_supply'):
+                    vehicle['shared_supply'] = True
             return self.save(scene_id, mode, 0, None, None, rows, vehicle, None, [], seed_key=key)
 
     def save(self, scene_id, mode, tick, event_key, event, rows, vehicle, before, reasons, *, seed_key=None):
@@ -180,11 +182,17 @@ class Store:
         else:
             prior = (self.entities('protection', scene_id, revision)['vehicle']['after']
                      if revision else before['vehicle'])
+            shared = bool(before['vehicle'].get('shared_supply'))
             (rows['coil_state'], rows['beam_state'], rows['coil_ledger'], rows['beam_ledger'],
-             rows['segments'], bus, protection) = sim.step(prior, magnets, nodes, profile, payload, tick, cumulative)
+             rows['segments'], bus, protection, supply_row) = sim.step(
+                prior, magnets, nodes, profile, payload, tick, cumulative, shared=shared)
             rows['bus'] = {'main': bus}
             rows['protection'] = {'vehicle': protection}
+            if supply_row is not None:
+                rows['supply'] = {'main': supply_row}
             vehicle = protection['after']
+            if shared:
+                vehicle['shared_supply'] = True
             if protection['action'] == 'UNLOAD':
                 rows['unloads'] = {'vehicle': {'W_before': prior['W'], 'W_after': vehicle['W']}}
             reasons.extend(protection['reasons'])

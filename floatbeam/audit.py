@@ -46,6 +46,25 @@ def invariant(records, total):
         if protection and (protection['action'] != 'RUN' or protection['contact_ends'] or protection['hot_ends']):
             if energy or current or bus['Q'] or any(row['actual_thrust'] for row in records['segments'].values()):
                 return 'bus', 'main.energy'
+    supply = records.get('supply', {}).get('main')
+    if supply:
+        coil_watts = Fraction(supply['coil_power'])
+        actual_coil = sum(Fraction(row['J']) for row in supply['coils'].values())
+        if coil_watts != actual_coil or coil_watts < 0:
+            return 'supply', 'main.coil_power'
+        total_power = Fraction(supply['total_power'])
+        if total_power != coil_watts + Fraction(supply['traction_power']):
+            return 'supply', 'main.total_power'
+        if total_power > Fraction(supply['P']):
+            return 'supply', 'main.P'
+        for end, row in supply['coils'].items():
+            if Fraction(row['J']) != Fraction(records['coil_ledger'][end]['J']):
+                return 'supply', f'main.coils.{end}.J'
+            if Fraction(row['margin']) != Fraction(records['coil_ledger'][end]['margin']):
+                return 'supply', f'main.coils.{end}.margin'
+        if supply['outcome'] == 'supply_hold':
+            if total_power or Fraction(records['bus']['main']['Q']) or actual_coil:
+                return 'supply', 'main.outcome'
     return None
 
 

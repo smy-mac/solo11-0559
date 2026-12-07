@@ -49,7 +49,7 @@ done
 | `coil` | 双值 `I` [0,8] A、`H` [0,16] °C 温升、`hot` 布尔。H≤4 时锁为 false，H≥8 时锁为 true |
 | `drive` | 空对象 |
 | `beam` | 双值 `b` [−8,8] mm、`r` [−4,4] mm/拍，`profile` 是字符串整数格 `0`…`20` 到双值 [−4,4] mm 的对象，缺格取零 |
-| `sim` | `coil` 和 `beam` 的全部字段，外加 `x` [0,20) m、`v` [0,4] m/s、`W` [0,8] N、`Q` [0,8] N |
+| `sim` | `coil` 和 `beam` 的全部字段，外加 `x` [0,20) m、`v` [0,4] m/s、`W` [0,8] N、`Q` [0,8] N，可选布尔 `shared_supply`（缺省 false，建场后固定） |
 
 步进外层字段为 `scene_id`、`event_id`（场景内唯一的步进键）、`tick`（整数 1…256）、`expected_revision`（整数 0…256）和 `payload`。模式由命令指定。
 
@@ -68,6 +68,24 @@ done
 4. 以进拍 `x` 计算 `w_B=clip((x−8)/2,0,1)`、`w_A=1−w_B`，过渡坡度 1/2 每米。各段 `k=wD`，可用时 `j=k`，掉段时 `j=0`，记录 `lost=k−j`。等效电压 `E=1+v`，速度增益为 1 V/(m/s)。反电势等效电流 `back_emf=w·v`，增益为 1 A/(m/s)。`R=E·Σj`，R=0 时 `s=1`，否则 `s=min(1,P/R)`。候选电流 `c=s·j`，候选推力 `T=max(0,c−back_emf)`，增益为 1 N/A。
 5. 独立推进兑现候选。联合模式仅在有效 RUN、无接触且双铁新热锁皆解除时兑现。母线 `power=E·Σactual_current`，`energy=power·1s`，`cumulative_energy` 是实耗累计。有效 RUN 无接触时，`v_next=clip(v+Q_next/4−1,0,4)`，推力速度增益 1/4 (m/s)/N 每拍，阻力减量 1 m/s 每拍。`x_next=min(20,x+v_next·1s)`。到 20 m 保留该拍已交付牵引和电耗，收拍速度置零。热锁下仍按实际零推力减速。
 
+## 共电源供电方式
+
+`sim` 种子带 `shared_supply: true` 时，两端线圈与长定子共用同一台限功率电源，开场后固定。该场景步进里的 `P` 是**整车**本拍可取用的瓦数（随报拍变动）；不带该开关的旧场景仍把 `P` 当作牵引预算，报拍、查账、`audit` 全部沿用旧路径。
+
+共电源 `RUN`（未触地）按以下顺序结算，实现见 `floatbeam/supply.py`：
+
+1. 每端目标 `U` 可下调到不超过原请求的整安培档（含 0），也允许原样采用分数目标，两端档组做笛卡尔枚举。
+2. 对每组候选档，`coil.py` 的旧热锁限档与限斜率照常作用，得到各端实电流 `J`、吸力 `F=J²/g²`、温升与新热锁。线圈每实际取用 1 A 占 1 W。
+3. 仅当两端裕量 `F−L ≥ 0` 且双铁实电流之和（瓦）不超过 `P` 时，该档组合格。剩余瓦数 `P−ΣJ` 交给长定子，交叠权重、掉段、反电势按 `drive.py` 结算实推力。
+4. 存在收拍双端均不热锁的合格走法时，从这些走法里选档；若合格走法都会留下热锁，仍带磁结算，但按原联锁切断牵引。热锁一律从**实际选择**的电流算出。
+5. 未触地且没有任何合格档组时，办成一次**供电保护抱停**：双铁硬切，长定子功率与推力归零，车停在进拍位置并转 `LATCHED`（即使有速度也不按零推力普通 `RUN` 滑行）。抱停当拍温升按硬切后的零电流结算，梁仍按进拍受载更新。恢复供电仍走原有卸载与连续验证流程。触地优先走原触地保护。
+
+选档原则全库固定为 **THRUST_FIRST（优先实推）**：先比较长定子实推力，再比较较弱一端的吸力裕量；平局再依次比线圈省电量、两端目标（就低），保证可复现。`supply.MARGIN_FIRST` 作为台架对照实现暴露（先比弱端裕量再比实推），两种原则守同样的支承、功率与热锁条件。
+
+`show` 的 `supply` 凭证给出：原请求 `requested` 与选定目标 `targets`、两端实电流 `J`/吸力/裕量/温升/热锁（`coils`）、`coil_power`、`traction_power`、整车 `total_power` 与 `P`、全部候选档 `candidates`（含每档实流、裕量、牵引预算、候选推力、热锁端、是否合格），以及三类结局 `selected` / `thermal_interlock` / `supply_hold`；触地案标 `contact`。原因码新增 `SUPPLY_HOLD`（供电抱停）与 `SUPPLY_SHORT`（硬切下的支承欠账凭证），与 `CONTACT`、`THERMAL_INTERLOCK` 互区分。原牵引能耗账仍按实际牵引功率累计在 `bus.cumulative_energy`。
+
+共电源教学车首拍（种子 x、v、Q=0，W=4，双端 I=4、H=0、未热锁，b=0、r=1，0 号格轮廓两端 −3；首拍 a=0、U=6、D=8、P=12、双段可用）：THRUST_FIRST 选双端各 3 A、交付 6 N、车走到 1/2 m；MARGIN_FIRST 选双端各 6 A、实推为零、车留原位。前者次拍因迁载使 B 端气隙降到 1 mm 触地抱停，后者次拍两端气隙仍为 2 mm。
+
 ## 保护状态
 
 | 进拍状态 | 允许动作 | 收拍规则 |
@@ -81,7 +99,7 @@ VERIFY 同时检查 W=0，两端进拍 g≥2 mm，当拍 J=0 A，收拍 H≤4 °
 
 ## 回执和审计
 
-`show --tick 0` 查询种子，省略拍号查询最新已提交拍。`revision` 表示当前修订，`receipt.revision` 表示该回执入账时的修订。`snapshot` 含联合车体、线圈、梁、累计能耗，非适用域为 `null`。回执的 `entities` 用 `[场景,拍,实体]` 定位记录，`before` 存进拍快照。`coil_state` / `beam_state` 为域状态，`coil_ledger` / `beam_ledger` 为逐端计算凭证，`segments` 为两段凭证，`bus` 为母线单拍结算，`protection` 为联合保护，`unloads` 为单次卸载凭证。
+`show --tick 0` 查询种子，省略拍号查询最新已提交拍。`revision` 表示当前修订，`receipt.revision` 表示该回执入账时的修订。`snapshot` 含联合车体、线圈、梁、累计能耗，非适用域为 `null`。回执的 `entities` 用 `[场景,拍,实体]` 定位记录，`before` 存进拍快照。`coil_state` / `beam_state` 为域状态，`coil_ledger` / `beam_ledger` 为逐端计算凭证，`segments` 为两段凭证，`bus` 为母线单拍结算，`protection` 为联合保护，`unloads` 为单次卸载凭证，`supply` 为共电源选档与整车分流凭证（仅共电源场景）。
 
 种子与步进在 SQLite `BEGIN IMMEDIATE` 事务内提交，实体通过复合外键关联拍。规范化按命令和模式、排序键及约分后的值比较。同键同规范内容取原回执，优先于新修订和终态检查。同键异文、迟到、跳拍或修订冲突拒绝。`audit` 在隔离内存 SQLite 中用种子和规范事件重放，核对每拍凭证、能耗、快照及回执，另验载荷守恒、母线功率封顶与停机能量。差异给出首个 `tick`、`object` 和 `field`。
 
@@ -92,7 +110,7 @@ VERIFY 同时检查 W=0，两端进拍 g≥2 mm，当拍 J=0 A，收拍 H≤4 °
 | 4 | `STORAGE_ERROR` |
 | 5 | 审计差异，`ok=false` |
 
-物理原因可并存。`CONTACT` 为气隙触地，`PROTECTION_LOCK` 为闭锁隔离，`THERMAL_DERATE` 为旧热锁压低目标，`SLEW_LIMIT` 为正常供电时斜率限幅，`SUPPORT_SHORT` 为吸力裕量负值。`HOT` / `COOL` 为收拍热状态。`SEGMENT_DOWN` 表示非零请求份额损失，`BUS_LIMIT` 为预算限流，`BACK_EMF` 为非零供给请求的候选电流被反电势抵消，`THERMAL_INTERLOCK` 为新热锁断推，`INTERRUPTED` 为正请求而总实推力为零。失败验证使用 `VERIFY_LOADED` 或 `VERIFY_{GAP|CURRENT|HEAT|VIBRATION}_{A|B}`。
+物理原因可并存。`CONTACT` 为气隙触地，`PROTECTION_LOCK` 为闭锁隔离，`THERMAL_DERATE` 为旧热锁压低目标，`SLEW_LIMIT` 为正常供电时斜率限幅，`SUPPORT_SHORT` 为吸力裕量负值，`SUPPLY_SHORT` 为共电源硬切下的支承欠账，`SUPPLY_HOLD` 为共电源供电保护抱停。`HOT` / `COOL` 为收拍热状态。`SEGMENT_DOWN` 表示非零请求份额损失，`BUS_LIMIT` 为预算限流，`BACK_EMF` 为非零供给请求的候选电流被反电势抵消，`THERMAL_INTERLOCK` 为新热锁断推，`INTERRUPTED` 为正请求而总实推力为零。失败验证使用 `VERIFY_LOADED` 或 `VERIFY_{GAP|CURRENT|HEAT|VIBRATION}_{A|B}`。
 
 ## 演示数值
 

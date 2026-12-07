@@ -127,6 +127,7 @@ TRACTION = {'D': bounded(0, 8), 'P': bounded(0, 32),
 SEEDS = {'coil': COILS, 'beam': BEAMS, 'drive': {},
          'sim': {**COILS, **BEAMS, 'x': lambda value: number(value, 0, 20, True),
                  'v': V, 'W': FORCE, 'Q': FORCE}}
+SIM_EXTRA = {'shared_supply': boolean}
 
 
 def action(value):
@@ -141,16 +142,30 @@ STEPS = {'coil': {'g': dual(-32, 32), 'L': dual(0, 8), 'U': dual(0, 8)},
          'sim': {'action': action, **BIAS, 'U': dual(0, 8), **TRACTION}}
 
 
+def _seed_state(mode, value):
+    allowed = set(SEEDS[mode]) | (set(SIM_EXTRA) if mode == 'sim' else set())
+    if not isinstance(value, dict) or set(value) - allowed:
+        reject('INVALID_FIELDS')
+    if mode != 'sim':
+        fields(value, SEEDS[mode])
+    return {key: validator(value[key]) for key, validator in SEEDS[mode].items()}
+
+
 def seed(value):
     fields(value, ('scene_id', 'event_id', 'expected_revision', 'rules_version', 'mode', 'state'))
     mode = value['mode']
     if mode not in MODES:
         reject('INVALID_MODE')
+    raw_state = value['state']
     result = checked(value, {'scene_id': identifier, 'event_id': identifier,
                              'expected_revision': lambda v: integer(v, 0, 0),
                              'rules_version': lambda v: integer(v, 1, 1),
-                             'mode': lambda v: v, 'state': lambda v: checked(v, SEEDS[mode])})
+                             'mode': lambda v: v,
+                             'state': lambda v: _seed_state(mode, v)})
     state = result['state']
+    if mode == 'sim':
+        state['shared_supply'] = SIM_EXTRA['shared_supply'](raw_state['shared_supply']) \
+            if 'shared_supply' in raw_state else False
     if mode in ('coil', 'sim'):
         for end in ENDS:
             heat, hot = state['H'][end], state['hot'][end]
