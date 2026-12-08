@@ -79,6 +79,26 @@ done
 
 VERIFY 同时检查 W=0，两端进拍 g≥2 mm，当拍 J=0 A，收拍 H≤4 °C 及收拍 |r|≤1/2 mm/拍。`protection` 记录前后状态、动作、接触端、热锁端、验证观测与失败项。`qualifying_ticks` 保存连续合格凭证的拍号。
 
+## 靠台单
+
+靠台单挂在一笔已入账的 `sim` 联合场景上，从当前修订开单，给出精确停车刻线、相对该修订的牵引能量上限、最迟交台拍和每拍至多三个合法 `D` 档；偏置 `a`、双端线圈目标 `U` 和功率上限 `P` 随单固定。至多声明四条分段可用轨迹，每条给出整单逐拍的揭晓（`both` 双段、`A`/`B` 仅该段、`none` 双掉）。开单最多六拍。
+
+规划器按信息集展开：拍前只揭晓本拍双段可用位，随后才选档；已揭晓历史相同的轨迹共用本拍决定，某条轨迹后几拍的掉段不能提前用来选档。每拍走普通 `RUN` 结算，`floatbeam/drive.py` 按进拍位置、速度和可用段算实推力与牵引耗能，实推力既改收拍车位又进入下一拍 `floatbeam/beam.py` 的端载荷和气隙。车位、阈值全程用精确分数。越刻线、触地、热联锁、进入 `END` 或牵引增量超预算即剔除该走法。
+
+交台须另办一拍零牵引请求的静置检查：进、收拍都在刻线且速度为零，收拍两端残振绝对值不超过 1/4。零速度第一次出现在回执上时靠台单仍为 `in_progress`，静置检查拍落账才发交台凭证。
+
+`dock open` 做可行性检查，无可达走法以 `DOCKING_INFEASIBLE` 拒绝且不落库。`dock query` 不推进台账，返回覆盖所有剩余相容轨迹的 Pareto 前沿策略：每条注明逐信息集决定、各轨迹逐拍走法、最晚交台拍与最多耗能。稳定原则为**先保交台时刻、再省牵引能量**（先让接班台架尽早腾台，其次才为下一组留能量）；同等或更晚交台且同等或更多耗能的走法不能挤掉更优走法，`recommended` 取排序首位。续报 `continuation` 按本拍各可能揭晓给出每个合法档位的可行性，供正式报拍对照。
+
+`dock step` 与开单后的普通 `sim step` 都受靠台单约束：档位须在单内、揭晓须与某条相容轨迹一致、且从该档实际结算后的状态仍能办完剩余所有相容轨迹，否则以 `DOCKING_BREACH`（直接越界或参数不符）或 `DOCKING_NO_CONTINUATION`（本拍合法但无续报）退回。当前档本身没超界也可能被退回。退回不抹此前实绩、不提前用掉本拍；成功请求重送取回原回执。揭晓位、实采指令与交台状态随该拍实绩写入 `dock_events`。交台后保留凭证，普通演习可照常报拍。
+
+| 开单字段 | 含义 |
+|---|---|
+| `line` | 精确停车刻线，[0,20] m |
+| `energy_budget` | 牵引能量增量上限，相对开单修订的实账 |
+| `a` / `U` / `P` | 全单固定的偏置、双端线圈目标、功率上限 |
+| `beats[].D` | 每拍合法档位，1–3 个互不重复的 [0,8] 整数 |
+| `tracks[]` | `track_id` 与逐拍揭晓，1–4 条且拍数与 `beats` 一致 |
+
 ## 回执和审计
 
 `show --tick 0` 查询种子，省略拍号查询最新已提交拍。`revision` 表示当前修订，`receipt.revision` 表示该回执入账时的修订。`snapshot` 含联合车体、线圈、梁、累计能耗，非适用域为 `null`。回执的 `entities` 用 `[场景,拍,实体]` 定位记录，`before` 存进拍快照。`coil_state` / `beam_state` 为域状态，`coil_ledger` / `beam_ledger` 为逐端计算凭证，`segments` 为两段凭证，`bus` 为母线单拍结算，`protection` 为联合保护，`unloads` 为单次卸载凭证。
@@ -88,7 +108,7 @@ VERIFY 同时检查 W=0，两端进拍 g≥2 mm，当拍 J=0 A，收拍 H≤4 °
 | 退出码 | 原因 |
 |---|---|
 | 0 | 成功查询或已入账，包括物理失败和失败验证 |
-| 2 | `ARGUMENT_ERROR`、`INPUT_ERROR`、`DUPLICATE_KEY`、`INVALID_FIELDS`、`INVALID_NUMBER`、`OUT_OF_RANGE`、`INVALID_BOOLEAN`、`INVALID_INTEGER`、`INVALID_PROFILE`、`INVALID_HEAT_LOCK`、`INVALID_ID`、`INVALID_MODE`、`INVALID_ACTION`、`STOP_REQUIRES_ZERO_REQUEST`、`WRONG_MODE`、`UNKNOWN_SCENE`、`UNKNOWN_TICK`、`SCENE_EXISTS`、`IDEMPOTENCY_CONFLICT`、`REVISION_CONFLICT`、`ACTION_NOT_ALLOWED`、`TERMINAL` |
+| 2 | `ARGUMENT_ERROR`、`INPUT_ERROR`、`DUPLICATE_KEY`、`INVALID_FIELDS`、`INVALID_NUMBER`、`OUT_OF_RANGE`、`INVALID_BOOLEAN`、`INVALID_INTEGER`、`INVALID_PROFILE`、`INVALID_HEAT_LOCK`、`INVALID_ID`、`INVALID_MODE`、`INVALID_ACTION`、`STOP_REQUIRES_ZERO_REQUEST`、`WRONG_MODE`、`UNKNOWN_SCENE`、`UNKNOWN_TICK`、`SCENE_EXISTS`、`IDEMPOTENCY_CONFLICT`、`REVISION_CONFLICT`、`ACTION_NOT_ALLOWED`、`TERMINAL`、`DOCKING_INFEASIBLE`、`DOCKING_EXISTS`、`DOCKING_NOT_FOUND`、`DOCKING_CLOSED`、`DOCKING_BREACH`、`DOCKING_NO_CONTINUATION` |
 | 4 | `STORAGE_ERROR` |
 | 5 | 审计差异，`ok=false` |
 

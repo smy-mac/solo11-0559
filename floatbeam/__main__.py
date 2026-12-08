@@ -1,5 +1,4 @@
 import argparse
-import json
 import sqlite3
 import sys
 from pathlib import Path
@@ -25,6 +24,10 @@ def parser():
     for mode in inputs.MODES:
         subs.add_parser(mode).add_subparsers(dest='operation', required=True).add_parser(
             'step').add_argument('--file', required=True, type=Path)
+    dock = subs.add_parser('dock').add_subparsers(dest='operation', required=True)
+    dock.add_parser('open').add_argument('--file', required=True, type=Path)
+    dock.add_parser('step').add_argument('--file', required=True, type=Path)
+    dock.add_parser('query').add_argument('--scene', required=True)
     for query in ('show', 'audit'):
         command = subs.add_parser(query)
         command.add_argument('--scene', required=True)
@@ -39,9 +42,10 @@ def main(argv=None):
         value = inputs.parse(args.file.read_text(encoding='utf-8')) if hasattr(args, 'file') else None
         if hasattr(args, 'scene'):
             inputs.identifier(args.scene)
-            if args.tick is not None:
+            if getattr(args, 'tick', None) is not None:
                 inputs.integer(args.tick, 0, 256)
-        with Store(args.db, read_only=command in ('show', 'audit')) as store:
+        read_only = command in ('show', 'audit') or (command == 'dock' and args.operation == 'query')
+        with Store(args.db, read_only=read_only) as store:
             if command == 'init':
                 result = store.init()
             elif command == 'demo':
@@ -53,6 +57,13 @@ def main(argv=None):
                 result = store.show(args.scene, args.tick)
             elif command == 'audit':
                 result = audit(store, args.scene, args.tick)
+            elif command == 'dock':
+                if args.operation == 'open':
+                    result = store.open_dock(value)
+                elif args.operation == 'step':
+                    result = store.dock_step(value)
+                else:
+                    result = store.query_dock(args.scene)
             else:
                 result = store.step(command, value)
         code = 5 if result.get('ok') is False else 0
