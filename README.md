@@ -88,11 +88,63 @@ VERIFY 同时检查 W=0，两端进拍 g≥2 mm，当拍 J=0 A，收拍 H≤4 °
 | 退出码 | 原因 |
 |---|---|
 | 0 | 成功查询或已入账，包括物理失败和失败验证 |
-| 2 | `ARGUMENT_ERROR`、`INPUT_ERROR`、`DUPLICATE_KEY`、`INVALID_FIELDS`、`INVALID_NUMBER`、`OUT_OF_RANGE`、`INVALID_BOOLEAN`、`INVALID_INTEGER`、`INVALID_PROFILE`、`INVALID_HEAT_LOCK`、`INVALID_ID`、`INVALID_MODE`、`INVALID_ACTION`、`STOP_REQUIRES_ZERO_REQUEST`、`WRONG_MODE`、`UNKNOWN_SCENE`、`UNKNOWN_TICK`、`SCENE_EXISTS`、`IDEMPOTENCY_CONFLICT`、`REVISION_CONFLICT`、`ACTION_NOT_ALLOWED`、`TERMINAL` |
+| 2 | `ARGUMENT_ERROR`、`INPUT_ERROR`、`DUPLICATE_KEY`、`INVALID_FIELDS`、`INVALID_NUMBER`、`OUT_OF_RANGE`、`INVALID_BOOLEAN`、`INVALID_INTEGER`、`INVALID_PROFILE`、`INVALID_HEAT_LOCK`、`INVALID_ID`、`INVALID_MODE`、`INVALID_ACTION`、`STOP_REQUIRES_ZERO_REQUEST`、`WRONG_MODE`、`UNKNOWN_SCENE`、`UNKNOWN_TICK`、`SCENE_EXISTS`、`IDEMPOTENCY_CONFLICT`、`REVISION_CONFLICT`、`ACTION_NOT_ALLOWED`、`TERMINAL`、`LINE_SPEC`、`NO_CERTIFIED_CENTER`、`LINE_NOT_FOUND`、`LINE_APPLICATION_MISMATCH`、`LINE_START_OUT_OF_RANGE`、`LINE_SCENE_BOUND`、`LINE_SHEET_MISMATCH` |
 | 4 | `STORAGE_ERROR` |
 | 5 | 审计差异，`ok=false` |
 
 物理原因可并存。`CONTACT` 为气隙触地，`PROTECTION_LOCK` 为闭锁隔离，`THERMAL_DERATE` 为旧热锁压低目标，`SLEW_LIMIT` 为正常供电时斜率限幅，`SUPPORT_SHORT` 为吸力裕量负值。`HOT` / `COOL` 为收拍热状态。`SEGMENT_DOWN` 表示非零请求份额损失，`BUS_LIMIT` 为预算限流，`BACK_EMF` 为非零供给请求的候选电流被反电势抵消，`THERMAL_INTERLOCK` 为新热锁断推，`INTERRUPTED` 为正请求而总实推力为零。失败验证使用 `VERIFY_LOADED` 或 `VERIFY_{GAP|CURRENT|HEAT|VIBRATION}_{A|B}`。
+
+## 起跑标线：本地核区间与标线开场
+
+教员提交一份核区间申请（JSON，标准库解析，拒绝浮点与重复键）：`seed` 是一份合法 `sim` 联合种子（其中 `state.x` 是教员原摆位，其余初值对整条标线固定），`allowed` 是允许摆车的闭区间 `{"lo":..,"hi":..}`，`half_width` 是标线半宽，`sheet` 是 1…6 拍全为 `RUN` 的 payload 列表。课目硬约束：每拍 `P >= 5D`；只有第一拍允许单段掉段，第二拍起双段 `available` 皆真。越界申请以 `LINE_SPEC`/`OUT_OF_RANGE`/`INVALID_ACTION` 退回。候选中心只能是四分之一米刻线 `c=k/4`，且 `[c-half_width, c+half_width]` 必须整体落在 `allowed` 内。
+
+```sh
+python3 -B -m floatbeam --db "$work/line.sqlite" init
+python3 -B -m floatbeam --db "$work/line.sqlite" line check --file fixtures/line_sheet1.json
+python3 -B -m floatbeam --db "$work/line.sqlite" line issue --file fixtures/line_sheet1.json
+python3 -B -m floatbeam --db "$work/line.sqlite" line open  --line sheet-one --x 1/2 \
+    --file fixtures/line_sheet1.json
+python3 -B -m floatbeam --db "$work/line.sqlite" line show  --line sheet-one
+python3 -B -m floatbeam --db "$work/line.sqlite" line list
+```
+
+`line check` 是纯本地核区间入口（不打开数据库），报告每个候选中心的判定；`line issue` 核验并把**公开默认策略**选中的标线连同完整报告写入 `lines` 表，无合格中心时以 `NO_CERTIFIED_CENTER` 拒绝且不写标线。`line issue --policy max_margin` 可改签余量最优段。`line open` 从已签发标线的闭区间选一个精确实际起点开场：若同时给 `--file`，会重新核对提交的种子、轨面轮廓与拍单和库内标线规范一致（不符为 `LINE_APPLICATION_MISMATCH`），起点超出标线闭区间为 `LINE_START_OUT_OF_RANGE`；开场种子（`x` 替换为实际起点）与采用的范围、拍单存入 `scene_lines`。此后普通 `sim step` 对已核准的前 N 拍按保存拍单受理——payload 规范内容不一致即 `LINE_SHEET_MISMATCH`（退出码 2，事务回滚），同键重取回执仍走幂等原回执；超过 N 拍后按原规则自由报拍。无标线绑定的旧场景不受影响，`show --scene` 与 `audit` 照常复算（audit 的内存重放库不含绑定）。
+
+**全区间判定不是逐点抽样。** `floatbeam/launch.py` 的 `trace_domain` 用精确 `Fraction` 区间运算按 `beam.py`/`drive.py`/`sim.py` 的同一套公式传播初始起点区间；取格、权重折点（x=8/10）、clip 与触地/到线分支不确定时由 `explore_domain` 递归切分，直到每个叶子被严格区间界证明（任一端任一拍 `g > 1`、无新热锁、最后一拍前不出现 END），或用真实 `sim.step` 在域内特征点复算出具体失败起点。失败中心的报告给出标线内精确 `x`、最早失败拍、失败类型与当时双端气隙，可直接用普通 `sim` 种子+拍单在联合演习里复现；恰好 `g=1` 按失败处理。标准库测试 `tests/test_launch.py` 用稠密精确网格作独立旁证（生产判定仍以区间证明为准）。
+
+**默认选择（公开、稳定）**：`nearest_seed`——在合格中心中取离种子 `state.x` 最近者，等距取较小中心。理由：种子 `x` 是教员原定摆位，默认段让学员开场位置最贴近现场原计划、减少挪车；两种策略兑现同一条全区间承诺。备选 `max_margin`——最大化“整条标线 × 整段演习 × 双端气隙”的最小下确界，并列依次比离种子 x 距离、较小中心。
+
+第一张单（`fixtures/line_sheet1.json`：种子 `x=1/4,v=1,W=8,Q=4`，双端零初态未热锁，第 1 格 B 端 −2、第 2 格 B 端 −3，允许 `[0,7/2]`、半宽 `1/4`，两拍 `a=-2,U=0,D=5,P=32` 双段可用）的 13 个刻线中心：
+
+| 中心 | 标线区间 | 判定 | 报告见证（精确起点 / 最早拍） |
+|---|---|---|---|
+| `1/4` | `[0,1/2]` | **可贴，默认签发**，全段最小气隙 `2` | — |
+| `1/2` | `[1/4,3/4]` | 可贴，最小气隙 `2` | — |
+| `3/4` | `[1/2,1]` | 不可贴 | `x=1`，第 2 拍 `CONTACT`，B 气隙恰 `1` |
+| `1` | `[3/4,5/4]` | 不可贴 | `x=5/4`，第 2 拍 `CONTACT`（B `1`） |
+| `5/4` | `[1,3/2]` | 不可贴 | `x=1`，第 2 拍 `CONTACT` |
+| `3/2` | `[5/4,7/4]` | 不可贴 | `x=5/4`，第 2 拍 `CONTACT` |
+| `7/4` | `[3/2,2]` | 不可贴 | `x=3/2`，第 2 拍 `CONTACT` |
+| `2` | `[7/4,9/4]` | 不可贴 | `x=7/4`，第 2 拍 `CONTACT` |
+| `9/4` | `[2,5/2]` | 不可贴 | `x=2`，第 1 拍 `CONTACT`（B `1`） |
+| `5/2` | `[9/4,11/4]` | 不可贴 | `x=9/4`，第 1 拍 `CONTACT` |
+| `11/4` | `[5/2,3]` | 不可贴 | `x=5/2`，第 1 拍 `CONTACT` |
+| `3` | `[11/4,13/4]` | 不可贴 | `x=11/4`，第 1 拍 `CONTACT` |
+| `13/4` | `[3,7/2]` | **可贴（余量策略）**，全段最小气隙 `4` | — |
+
+全体合格起点恰为 `[0,1)` 与 `[3,7/2]`：起点 `1` 首拍在第 1 格 B 气隙 `2` 可走、走到 `2`，第二拍取第 2 格 B 轮廓 −3 且载荷为等载 `L=4`，B 气隙恰为 `1` 触地；`[2,3)` 则首拍即在第 2 格触地。默认 `nearest_seed` 签 `[0,1/2]`，学员从该闭区间任选起点（测试以端点 `1/2` 开场）；`max_margin` 签 `[3,7/2]`。
+
+第二张交叠区单（`fixtures/line_sheet2.json`：零初态双端、`W=8,v=1,Q=0`、种子 `x=17/2`，仅第 9 格 B 端 −2，允许 `[8,9]`、半宽 `1/4`，两拍 `a=0,U=0,D=5,P=32`，首拍仅 A 段、次拍双段）只有三个候选中心：
+
+| 中心 | 标线区间 | 判定 | 关键核算 |
+|---|---|---|---|
+| `33/4` | `[8,17/2]` | 不可贴 | 见证 `x=8`：首拍 A 权重 `1`、实推 `4 N`、走到 `9`；次拍第 9 格 B 气隙恰 `1`，第 2 拍 `CONTACT` |
+| `17/2` | `[33/4,35/4]` | **可贴，默认签发**（恰为种子原摆位），最小气隙 `9/8` | `x=17/2` 首拍 A 权重 `3/4`、实推 `3 N`、走到 `37/4`；带着自己的 `Q=3` 跨拍，次拍 B 气隙 `5/4` |
+| `35/4` | `[17/2,9]` | 可贴（余量策略），最小气隙 `5/4` | 端点 `17/2` 处次拍 B 气隙 `5/4` |
+
+```sh
+python3 -B -m unittest tests.test_launch -v
+```
 
 ## 演示数值
 

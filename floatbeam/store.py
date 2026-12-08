@@ -25,6 +25,23 @@ SCHEMA += '\n'.join(f'''CREATE TABLE {table} (
     PRIMARY KEY(scene_id,tick,entity), FOREIGN KEY(scene_id,tick) REFERENCES frames
 );''' for table in TABLES)
 
+LINE_SCHEMA = '''
+CREATE TABLE IF NOT EXISTS lines (
+    line_id TEXT PRIMARY KEY,
+    application TEXT NOT NULL,
+    report TEXT NOT NULL,
+    chosen_center TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS scene_lines (
+    scene_id TEXT PRIMARY KEY REFERENCES scenes(scene_id),
+    line_id TEXT NOT NULL REFERENCES lines(line_id),
+    start_x TEXT NOT NULL,
+    interval_lo TEXT NOT NULL,
+    interval_hi TEXT NOT NULL,
+    sheet TEXT NOT NULL
+);
+'''
+
 
 class Store:
     def __init__(self, path, *, fault=None, read_only=False):
@@ -53,15 +70,20 @@ class Store:
     def init(self):
         with self.transaction():
             version = self.db.execute('PRAGMA user_version').fetchone()[0]
-            if version == 1:
-                return {'schema_version': 1}
-            if version != 0:
+            if version == 2:
+                return {'schema_version': 2}
+            if version not in (0, 1):
                 raise sqlite3.DatabaseError('unsupported schema version')
-            for statement in SCHEMA.split(';'):
+            if version == 0:
+                for statement in SCHEMA.split(';'):
+                    if statement.strip():
+                        self.db.execute(statement)
+            # v1 库平滑升级：仅追加核区间/标线两张表。
+            for statement in LINE_SCHEMA.split(';'):
                 if statement.strip():
                     self.db.execute(statement)
-            self.db.execute('PRAGMA user_version=1')
-        return {'schema_version': 1}
+            self.db.execute('PRAGMA user_version=2')
+        return {'schema_version': 2}
 
     def scene(self, scene_id):
         row = self.db.execute('SELECT * FROM scenes WHERE scene_id=?', (scene_id,)).fetchone()
@@ -145,6 +167,14 @@ class Store:
             revision = scene['revision']
             if revision != event['expected_revision'] or tick != revision + 1:
                 reject('REVISION_CONFLICT')
+            binding = self.db.execute(
+                'SELECT sheet FROM scene_lines WHERE scene_id=?', (scene_id,)).fetchone()
+            if binding is not None:
+                approved_sheet = json.loads(binding['sheet'])
+                if tick <= len(approved_sheet) and dump(event['payload']) != dump(
+                        approved_sheet[tick - 1]):
+                    reject('LINE_SHEET_MISMATCH',
+                           'lined scene: approved ticks must be submitted per the saved sheet')
             previous = self.frame(scene_id, revision)
             before = json.loads(previous['snapshot'])
             rows, vehicle, reasons = self.calculate(mode, event, before, scene)
@@ -200,7 +230,13 @@ class Store:
             scene = self.scene(scene_id)
             tick = scene['revision'] if tick is None else tick
             frame = self.frame(scene_id, tick)
+            binding = self.db.execute(
+                'SELECT sl.line_id, sl.start_x, sl.interval_lo, sl.interval_hi, '
+                'l.chosen_center FROM scene_lines sl JOIN lines l ON l.line_id=sl.line_id '
+                'WHERE sl.scene_id=?', (scene_id,)).fetchone()
+            line = dict(binding) if binding is not None else None
             return dict(scene_id=scene_id, mode=scene['mode'], revision=scene['revision'], tick=tick,
                         seed=json.loads(scene['seed']), event=json.loads(frame['event']) if tick else None,
                         snapshot=json.loads(frame['snapshot']), receipt=json.loads(frame['receipt']),
+                        line=line,
                         records={table: self.entities(table, scene_id, tick) for table in TABLES})

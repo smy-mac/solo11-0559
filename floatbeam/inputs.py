@@ -7,11 +7,17 @@ MODES = ('coil', 'drive', 'beam', 'sim')
 
 
 class Rejected(Exception):
-    pass
+    def __init__(self, code, detail=None):
+        super().__init__(code)
+        self.code = code
+        self.detail = detail
+
+    def __str__(self):
+        return self.code
 
 
-def reject(code):
-    raise Rejected(code)
+def reject(code, detail=None):
+    raise Rejected(code, detail)
 
 
 def fields(value, names):

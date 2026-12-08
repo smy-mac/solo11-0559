@@ -1,0 +1,30 @@
+{
+  "line_id": "sheet-two",
+  "seed": {
+    "scene_id": "line-sheet2",
+    "event_id": "seed-line-sheet2",
+    "expected_revision": 0,
+    "rules_version": 1,
+    "mode": "sim",
+    "state": {
+      "x": "17/2",
+      "v": 1,
+      "W": 8,
+      "Q": 0,
+      "I": {"A": 0, "B": 0},
+      "H": {"A": 0, "B": 0},
+      "hot": {"A": false, "B": false},
+      "b": {"A": 0, "B": 0},
+      "r": {"A": 0, "B": 0},
+      "profile": {
+        "9": {"A": 0, "B": -2}
+      }
+    }
+  },
+  "allowed": {"lo": 8, "hi": 9},
+  "half_width": "1/4",
+  "sheet": [
+    {"action": "RUN", "a": 0, "U": {"A": 0, "B": 0}, "D": 5, "P": 32, "available": {"A": true, "B": false}},
+    {"action": "RUN", "a": 0, "U": {"A": 0, "B": 0}, "D": 5, "P": 32, "available": {"A": true, "B": true}}
+  ]
+}
