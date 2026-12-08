@@ -27,12 +27,16 @@ SCHEMA += '\n'.join(f'''CREATE TABLE {table} (
 
 
 class Store:
-    def __init__(self, path, *, fault=None, read_only=False):
+    def __init__(self, path, *, fault=None, read_only=False, settle=None):
         target = Path(path).resolve().as_uri() + '?mode=ro' if read_only else str(path)
         self.db = sqlite3.connect(target, uri=read_only, isolation_level=None, timeout=10)
         self.db.row_factory = sqlite3.Row
         self.db.execute('PRAGMA foreign_keys=ON')
         self.fault = fault
+        # Joint sim mechanics entry. Defaults to floatbeam.sim.step; the batch
+        # audit injects a memoizing gateway so identical effective beats settle
+        # only once while every scene still replays and checks its own accounts.
+        self.settle = settle if settle is not None else sim.step
 
     def __enter__(self):
         return self
@@ -181,7 +185,8 @@ class Store:
             prior = (self.entities('protection', scene_id, revision)['vehicle']['after']
                      if revision else before['vehicle'])
             (rows['coil_state'], rows['beam_state'], rows['coil_ledger'], rows['beam_ledger'],
-             rows['segments'], bus, protection) = sim.step(prior, magnets, nodes, profile, payload, tick, cumulative)
+             rows['segments'], bus, protection) = self.settle(
+                prior, magnets, nodes, profile, payload, tick, cumulative)
             rows['bus'] = {'main': bus}
             rows['protection'] = {'vehicle': protection}
             vehicle = protection['after']
