@@ -146,10 +146,22 @@ def seed(value):
     mode = value['mode']
     if mode not in MODES:
         reject('INVALID_MODE')
+    state_value = value['state']
+    bank_value = state_value.get('winding_bank')
+    state_names = set(SEEDS[mode]) | ({'winding_bank'} if bank_value is not None else set())
+    if not isinstance(state_value, dict) or set(state_value) != state_names:
+        reject('INVALID_FIELDS')
+    if mode != 'sim' and bank_value is not None:
+        reject('INVALID_FIELDS')
+    plain_state = {key: item for key, item in state_value.items() if key != 'winding_bank'}
     result = checked(value, {'scene_id': identifier, 'event_id': identifier,
                              'expected_revision': lambda v: integer(v, 0, 0),
                              'rules_version': lambda v: integer(v, 1, 1),
-                             'mode': lambda v: v, 'state': lambda v: checked(v, SEEDS[mode])})
+                             'mode': lambda v: v,
+                             'state': lambda v: checked(plain_state, SEEDS[mode])})
+    if bank_value is not None:
+        from .winding_bank import parse_bank
+        result['state']['winding_bank'] = parse_bank(bank_value)
     state = result['state']
     if mode in ('coil', 'sim'):
         for end in ENDS:
@@ -168,3 +180,38 @@ def event(mode, value):
     if mode == 'sim' and payload['action'] != 'RUN' and (payload['D'] or any(payload['U'].values())):
         reject('STOP_REQUIRES_ZERO_REQUEST')
     return result
+
+
+def sheet(value):
+    """解析一张至多六拍的联合 RUN 试验单（查单/报单共用）。"""
+    fields(value, ('scene_id', 'order_id', 'entries'))
+    scene_id = identifier(value['scene_id'])
+    order_id = identifier(value['order_id'])
+    entries_value = value['entries']
+    if not isinstance(entries_value, list) or not 1 <= len(entries_value) <= 6:
+        reject('INVALID_FIELDS')
+    entries, keys = [], set()
+    for item in entries_value:
+        if not isinstance(item, dict) or set(item) not in (
+                {'event_id', 'payload', 'min_thrust'},
+                {'event_id', 'payload', 'min_thrust', 'wiring'}):
+            reject('INVALID_FIELDS')
+        event_id = identifier(item['event_id'])
+        if event_id in keys:
+            reject('DUPLICATE_KEY')
+        keys.add(event_id)
+        payload = checked(item['payload'], STEPS['sim'])
+        if payload['action'] != 'RUN':
+            reject('INVALID_ACTION')
+        min_thrust = number(item['min_thrust'], 0, 8)
+        entry = dict(event_id=event_id, payload=payload, min_thrust=min_thrust)
+        if 'wiring' in item:
+            wiring = item['wiring']
+            if not isinstance(wiring, dict) or not wiring \
+                    or set(wiring) - set(ENDS) \
+                    or any(not isinstance(box_id, str) or not box_id.strip()
+                           for box_id in wiring.values()):
+                reject('INVALID_ID')
+            entry['wiring'] = dict(wiring)
+        entries.append(entry)
+    return dict(scene_id=scene_id, order_id=order_id, entries=entries)

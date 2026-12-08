@@ -46,6 +46,54 @@ def invariant(records, total):
         if protection and (protection['action'] != 'RUN' or protection['contact_ends'] or protection['hot_ends']):
             if energy or current or bus['Q'] or any(row['actual_thrust'] for row in records['segments'].values()):
                 return 'bus', 'main.energy'
+    problem = winding_invariant(records)
+    if problem:
+        return problem
+    return None
+
+
+def winding_invariant(records):
+    """绕组账：有电流的段必有一盒独自承接，扣量等于该段实际电流，余额非负。"""
+    ledger = records.get('winding_ledger')
+    if not ledger:
+        return None
+    used = {}
+    for box_id, row in ledger.items():
+        draw = Fraction(row['draw'])
+        if draw < 0 or Fraction(row['remaining']) < 0:
+            return 'winding_ledger', f'{box_id}.remaining'
+        if row['segment'] is not None:
+            if row['segment'] in used:
+                return 'winding_ledger', f'{box_id}.segment'
+            used[row['segment']] = (box_id, draw)
+        elif draw:
+            return 'winding_ledger', f'{box_id}.draw'
+    for end, row in records['segments'].items():
+        current = Fraction(row['actual_current'])
+        if current > 0:
+            if end not in used or used[end][1] != current:
+                return 'winding_ledger', f'{end}.draw'
+        elif end in used:
+            return 'winding_ledger', f'{end}.draw'
+    return None
+
+
+def winding_chain(source, replay, scene_id, end, seed_bank):
+    """核对逐拍余额链：每盒扣后余额 = 扣前余额 − 本拍扣量，起点等于种子原余额。"""
+    if not seed_bank:
+        return None
+    expected = {box['id']: Fraction(box['remaining']) for box in seed_bank}
+    for at in range(1, end + 1):
+        actual = source.entities('winding_ledger', scene_id, at)
+        reference = replay.entities('winding_ledger', scene_id, at)
+        for box_id, row in actual.items():
+            draw = Fraction(row['draw'])
+            if Fraction(row['remaining']) != expected[box_id] - draw:
+                return at, 'winding_ledger', f'{box_id}.remaining'
+            expected[box_id] -= draw
+        changed = difference(reference, actual)
+        if changed:
+            return at, 'winding_ledger', changed
     return None
 
 
@@ -71,6 +119,7 @@ def audit(source, scene_id, tick=None):
         for key in ('seed', 'mode', 'seed_key'):
             if scene[key] != replica_scene[key]:
                 return failure(0, 'scene', key)
+        seed_bank = json.loads(scene['seed'])['state'].get('winding_bank')
         total = Fraction(0)
         for at in range(end + 1):
             try:
@@ -81,7 +130,13 @@ def audit(source, scene_id, tick=None):
                 try:
                     event = json.loads(frame['event'])
                     mode = event.pop('mode')
-                    replay.step(mode, event)
+                    source_winding = source.entities('winding_ledger', scene_id, at)
+                    if mode == 'sim' and source_winding:
+                        prescribed = {row['segment']: box_id for box_id, row
+                                      in source_winding.items() if row['segment'] is not None}
+                        replay.replay_sim_with_wiring(event, prescribed)
+                    else:
+                        replay.step(mode, event)
                 except (ValueError, KeyError, Rejected, TypeError, AttributeError):
                     return failure(at, 'event', '$')
             reference = replay.frame(scene_id, at)
@@ -109,6 +164,9 @@ def audit(source, scene_id, tick=None):
                     return failure(at, obj, changed)
             if records['bus']:
                 total += Fraction(records['bus']['main']['energy'])
+        chain_problem = winding_chain(source, replay, scene_id, end, seed_bank)
+        if chain_problem:
+            return failure(*chain_problem)
         if tick is None and source.db.execute('SELECT max(tick) FROM frames WHERE scene_id=?',
                                              (scene_id,)).fetchone()[0] != revision:
             return failure(revision + 1, 'scene', 'revision')

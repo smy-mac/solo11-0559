@@ -49,7 +49,9 @@ done
 | `coil` | 双值 `I` [0,8] A、`H` [0,16] °C 温升、`hot` 布尔。H≤4 时锁为 false，H≥8 时锁为 true |
 | `drive` | 空对象 |
 | `beam` | 双值 `b` [−8,8] mm、`r` [−4,4] mm/拍，`profile` 是字符串整数格 `0`…`20` 到双值 [−4,4] mm 的对象，缺格取零 |
-| `sim` | `coil` 和 `beam` 的全部字段，外加 `x` [0,20) m、`v` [0,4] m/s、`W` [0,8] N、`Q` [0,8] N |
+| `sim` | `coil` 和 `beam` 的全部字段，外加 `x` [0,20) m、`v` [0,4] m/s、`W` [0,8] N、`Q` [0,8] N；可选 `winding_bank` 登记 1…6 个绕组盒 |
+
+`winding_bank` 仅 `sim` 种子可用，每盒恰含 `id`（非空字符串、盒间唯一）、`allow`（`A`、`B` 的非空无重复子集）、`remaining`（安秒余量，非负 ≤10000，整数或分数字符串）。不登记绕组盒的旧场景照常运行，只是不能查单、报单，普通步进也不扣账。
 
 步进外层字段为 `scene_id`、`event_id`（场景内唯一的步进键）、`tick`（整数 1…256）、`expected_revision`（整数 0…256）和 `payload`。模式由命令指定。
 
@@ -67,6 +69,21 @@ done
 3. 旧热锁决定 `u=min(U,4)` 或 `u=U`。`J=I+clip(u−I,−2,2)`，限幅为 2 A/拍。触地或闭锁优先硬切双铁 J 为 0。吸力 `F=J²/g²`，系数为 1 N·mm²/A²，隔离时 F 为零。裕量 `margin=F−L`。`H_next=max(0,H+J²/8−3)`，发热系数为 1/8 °C/(A²·拍)，冷却为 3 °C/拍。未锁在 H_next≥8 时入锁，已有锁在 H_next≤4 时解除。新锁立即影响推进，电流目标从下一拍起受新锁影响。
 4. 以进拍 `x` 计算 `w_B=clip((x−8)/2,0,1)`、`w_A=1−w_B`，过渡坡度 1/2 每米。各段 `k=wD`，可用时 `j=k`，掉段时 `j=0`，记录 `lost=k−j`。等效电压 `E=1+v`，速度增益为 1 V/(m/s)。反电势等效电流 `back_emf=w·v`，增益为 1 A/(m/s)。`R=E·Σj`，R=0 时 `s=1`，否则 `s=min(1,P/R)`。候选电流 `c=s·j`，候选推力 `T=max(0,c−back_emf)`，增益为 1 N/A。
 5. 独立推进兑现候选。联合模式仅在有效 RUN、无接触且双铁新热锁皆解除时兑现。母线 `power=E·Σactual_current`，`energy=power·1s`，`cumulative_energy` 是实耗累计。有效 RUN 无接触时，`v_next=clip(v+Q_next/4−1,0,4)`，推力速度增益 1/4 (m/s)/N 每拍，阻力减量 1 m/s 每拍。`x_next=min(20,x+v_next·1s)`。到 20 m 保留该拍已交付牵引和电耗，收拍速度置零。热锁下仍按实际零推力减速。
+
+## 绕组盒余量账
+
+联合 `sim` 场景在种子里登记 `winding_bank` 即启用余量账。每拍仍先按原物理规则结算，再给有实际电流的段配盒：一个有电流的段必须由一个盒独自承接，不能拼盒；同一个盒同一拍不能接两段；下一拍可重新接线。扣量为该段 `actual_current × 1 s`，恰好扣到零可以过账。零实推力但有实际电流（如反电势抵消）仍要扣账；触地或联锁把电流切到零的拍不产生新消耗。盒不够时整拍退回，不会关段、降低请求或把未兑现功率算成用量。
+
+默认推荐遵循稳定的业务原则：**优先消耗只能接一段的专用盒，把可接任一段的灵活盒留给后续试验**；同等灵活度按段顺序和盒编号确定。只比较总余额或每段挑余量最大的盒都无法回答下一组能接哪节课，因此查单对整单做回溯，能用完整张单的接法才推荐。
+
+| 命令 | 作用 |
+|---|---|
+| `plan --scene --file` | 只读查单，不扣量、不推进场景。文件为试验单，含 `scene_id`、`order_id` 和 1…6 个 `entries`，每条含 `event_id`、联合 `RUN` 的 `payload`、`min_thrust`，可选 `wiring`（段到盒号的指定接线） |
+| `order --scene --file` | 正式报单。按当前修订重新核定整单，所有拍的实绩、盒号和扣量在一个事务内一起生效；任一拍失败整体退回，不留半拍。同 `order_id` 重报送原回执 |
+
+查单返回逐拍 `actual_current`、`actual_thrust`、推荐 `assignment`、扣后 `balances` 与 `continuation`，并在 `first_tick_options` 列出首拍全部可行接线及各自留下的接续能力，`recommendation_basis` 单独显示默认推荐所依据的接续能力：`single` 是只开一段时各段可承接的最大安秒数，`dual` 是两段同时有电流、各用一个独立盒时可支持的最大 (A,B) 需求组合，无可行双段接法为 `null`。班组可在条目的 `wiring` 里指定另一套覆盖整单的接线，指定接线无法完成整单时按 `WINDING_SHORTAGE` 退回。
+
+报单事件按当前修订后的连续拍号落库，可与普通 `sim step` 混排；普通步进同样按专用优先自动配盒扣量。回执 `evidence.winding_ledger` 按盒记录 `allow`、本拍 `draw`、`used`、承接的 `segment` 和扣后 `remaining`，快照的 `winding_bank` 给出各盒当前余量。审计重放按回执记录的实际盒号复算，核对原始盒余额、逐段实际电流、逐拍接线与余额链，并能识别被篡改的余量。
 
 ## 保护状态
 
@@ -88,7 +105,7 @@ VERIFY 同时检查 W=0，两端进拍 g≥2 mm，当拍 J=0 A，收拍 H≤4 °
 | 退出码 | 原因 |
 |---|---|
 | 0 | 成功查询或已入账，包括物理失败和失败验证 |
-| 2 | `ARGUMENT_ERROR`、`INPUT_ERROR`、`DUPLICATE_KEY`、`INVALID_FIELDS`、`INVALID_NUMBER`、`OUT_OF_RANGE`、`INVALID_BOOLEAN`、`INVALID_INTEGER`、`INVALID_PROFILE`、`INVALID_HEAT_LOCK`、`INVALID_ID`、`INVALID_MODE`、`INVALID_ACTION`、`STOP_REQUIRES_ZERO_REQUEST`、`WRONG_MODE`、`UNKNOWN_SCENE`、`UNKNOWN_TICK`、`SCENE_EXISTS`、`IDEMPOTENCY_CONFLICT`、`REVISION_CONFLICT`、`ACTION_NOT_ALLOWED`、`TERMINAL` |
+| 2 | `ARGUMENT_ERROR`、`INPUT_ERROR`、`DUPLICATE_KEY`、`INVALID_FIELDS`、`INVALID_NUMBER`、`OUT_OF_RANGE`、`INVALID_BOOLEAN`、`INVALID_INTEGER`、`INVALID_PROFILE`、`INVALID_HEAT_LOCK`、`INVALID_ID`、`INVALID_MODE`、`INVALID_ACTION`、`STOP_REQUIRES_ZERO_REQUEST`、`WRONG_MODE`、`UNKNOWN_SCENE`、`UNKNOWN_TICK`、`SCENE_EXISTS`、`IDEMPOTENCY_CONFLICT`、`REVISION_CONFLICT`、`ACTION_NOT_ALLOWED`、`TERMINAL`、`WINDING_SHORTAGE`、`WINDING_BANK_REQUIRED`、`THRUST_SHORTFALL` |
 | 4 | `STORAGE_ERROR` |
 | 5 | 审计差异，`ok=false` |
 

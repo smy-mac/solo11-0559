@@ -29,6 +29,10 @@ def parser():
         command = subs.add_parser(query)
         command.add_argument('--scene', required=True)
         command.add_argument('--tick', type=int)
+    for command_name in ('plan', 'order'):
+        command = subs.add_parser(command_name)
+        command.add_argument('--scene', required=True)
+        command.add_argument('--file', required=True, type=Path)
     return root
 
 
@@ -39,9 +43,9 @@ def main(argv=None):
         value = inputs.parse(args.file.read_text(encoding='utf-8')) if hasattr(args, 'file') else None
         if hasattr(args, 'scene'):
             inputs.identifier(args.scene)
-            if args.tick is not None:
-                inputs.integer(args.tick, 0, 256)
-        with Store(args.db, read_only=command in ('show', 'audit')) as store:
+        if hasattr(args, 'tick') and args.tick is not None:
+            inputs.integer(args.tick, 0, 256)
+        with Store(args.db, read_only=command in ('show', 'audit', 'plan')) as store:
             if command == 'init':
                 result = store.init()
             elif command == 'demo':
@@ -53,6 +57,12 @@ def main(argv=None):
                 result = store.show(args.scene, args.tick)
             elif command == 'audit':
                 result = audit(store, args.scene, args.tick)
+            elif command in ('plan', 'order'):
+                sheet = inputs.sheet(value)
+                if sheet['scene_id'] != args.scene:
+                    raise inputs.Rejected('UNKNOWN_SCENE')
+                result = (store.plan_sheet(sheet) if command == 'plan'
+                          else store.submit_order(sheet))
             else:
                 result = store.step(command, value)
         code = 5 if result.get('ok') is False else 0
